@@ -2,6 +2,7 @@
 
 mod error;
 mod fetch;
+mod sitemap;
 mod url;
 
 pub use error::Error;
