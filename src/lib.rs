@@ -1,5 +1,7 @@
 //! examenblad.nl (Dutch central-exam information) as an MCP server.
 
+mod content;
+mod dom;
 mod error;
 mod fetch;
 mod sitemap;
