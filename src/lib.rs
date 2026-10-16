@@ -4,6 +4,7 @@ mod content;
 mod dom;
 mod error;
 mod fetch;
+mod rooster;
 mod sitemap;
 mod url;
 
