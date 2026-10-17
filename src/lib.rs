@@ -7,6 +7,7 @@ mod fetch;
 mod rooster;
 mod sitemap;
 mod url;
+mod vakken;
 
 pub use error::Error;
 pub use fetch::{Fetch, Http};
