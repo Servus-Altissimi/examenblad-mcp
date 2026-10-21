@@ -170,6 +170,9 @@ pub struct VakkenOutput {
     pub level: String,
     pub count: usize,
     pub subjects: Vec<Subject>,
+    /// Categories whose page failed, with the reason; their subjects are missing above.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failed: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -311,6 +314,7 @@ exam only), its category, and the page path to read with `page`. Year defaults t
             return Err("no subject categories found; the page layout may have changed".into());
         }
         let mut subjects: Vec<Subject> = Vec::new();
+        let mut failed = Vec::new();
         for (i, category) in categories.iter().enumerate() {
             if i > 0 {
                 tokio::time::sleep(PACE).await;
@@ -318,20 +322,32 @@ exam only), its category, and the page path to read with `page`. Year defaults t
             if ctx.ct.is_cancelled() {
                 return Err("cancelled".into());
             }
-            if let Ok(html) = self.fetch.get(&self.abs(&category.path)).await {
-                for mut subject in vakken::subjects(&html) {
-                    if !subjects.iter().any(|s| s.path == subject.path) {
-                        subject.category = Some(category.name.clone());
-                        subjects.push(subject);
+            match self.fetch.get(&self.abs(&category.path)).await {
+                Ok(html) => {
+                    for mut subject in vakken::subjects(&html) {
+                        if !subjects.iter().any(|s| s.path == subject.path) {
+                            subject.category = Some(category.name.clone());
+                            subjects.push(subject);
+                        }
                     }
                 }
+                Err(e) => failed.push(format!("{}: {e}", category.name)),
             }
             progress(&ctx, i + 1, categories.len(), &category.name).await;
+        }
+        if failed.len() == categories.len() {
+            return Err(format!("every category failed:\n{}", failed.join("\n")));
         }
         if subjects.is_empty() {
             return Err("found categories but no subjects; the page layout may have changed".into());
         }
-        Ok(Json(VakkenOutput { year, level: args.level.segment().to_string(), count: subjects.len(), subjects }))
+        Ok(Json(VakkenOutput {
+            year,
+            level: args.level.segment().to_string(),
+            count: subjects.len(),
+            subjects,
+            failed,
+        }))
     }
 
     #[tool(

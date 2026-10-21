@@ -262,6 +262,25 @@ async fn vakken_aggregates_categories() {
     assert!(eng["path"].as_str().unwrap().ends_with("/engels-vwo"));
 }
 
+#[tokio::test(start_paused = true)]
+async fn vakken_names_failed_categories() {
+    let fake = Fake::new(vec![
+        ("/vakken/exacte-vakken", Ok(VAKKEN_EXACTE.into())),
+        ("/vakken/talen", Err(Error::Status(503))),
+        ("/2027/vwo/vakken", Ok(VAKKEN_INDEX.into())),
+    ]);
+    let (client, _) = connect(&fake).await;
+    let result = data(&call(&client, "vakken", json!({"year": 2027, "level": "vwo"})).await);
+    assert_eq!(result["count"], 2);
+    assert_eq!(result["failed"], json!(["Talen: upstream returned HTTP 503"]));
+
+    let down = Fake::new(vec![("/vakken/", Err(Error::Status(503))), ("/2027/vwo/vakken", Ok(VAKKEN_INDEX.into()))]);
+    let (client, _) = connect(&down).await;
+    let result = call(&client, "vakken", json!({"year": 2027, "level": "vwo"})).await;
+    assert_eq!(result.is_error, Some(true));
+    assert!(text(&result).starts_with("every category failed:\nExacte vakken: upstream"), "{}", text(&result));
+}
+
 #[tokio::test]
 async fn hulpmiddelen_returns_content_and_documents() {
     let fake = Fake::new(vec![("/hulpmiddelen-centrale-examens", Ok(HULP.into()))]);
