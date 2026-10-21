@@ -65,19 +65,11 @@ pub fn subjects(html: &str) -> Vec<Subject> {
                 continue;
             }
             let central_exam = !raw.to_lowercase().contains("alleen schoolexamen");
-            let name = strip_parenthetical(&raw);
+            let name = raw.strip_suffix("(alleen schoolexamen)").unwrap_or(&raw).trim_end().to_string();
             out.push(Subject { name, central_exam, category: None, path });
         }
     }
     out
-}
-
-/// Drops a trailing "(...)" note like "(alleen schoolexamen)".
-fn strip_parenthetical(name: &str) -> String {
-    match name.find('(') {
-        Some(i) => name[..i].trim().to_string(),
-        None => name.trim().to_string(),
-    }
 }
 
 #[cfg(test)]
@@ -114,5 +106,17 @@ mod tests {
         assert_eq!(bio.path, "/2027/vwo/vakken/exacte-vakken/biologie-vwo");
         let inf = subs.iter().find(|s| s.name == "Informatica vwo").unwrap();
         assert!(!inf.central_exam, "alleen schoolexamen has no central exam");
+    }
+
+    #[test]
+    fn keeps_parentheses_in_names() {
+        let subs = subjects(
+            r#"<a href="/2027/havo/vakken/kunstvakken-lo/kunst-algemeen-havo">Kunst (algemeen) havo</a>
+            <a href="/2027/havo/vakken/kunstvakken-lo/lo1-havo">Lichamelijke opvoeding (gemeenschappelijk deel) havo <em>(alleen schoolexamen)</em></a>"#,
+        );
+        assert_eq!(subs[0].name, "Kunst (algemeen) havo");
+        assert!(subs[0].central_exam);
+        assert_eq!(subs[1].name, "Lichamelijke opvoeding (gemeenschappelijk deel) havo");
+        assert!(!subs[1].central_exam);
     }
 }
