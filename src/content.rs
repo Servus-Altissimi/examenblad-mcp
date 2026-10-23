@@ -4,7 +4,7 @@ use scraper::Html;
 use serde::Serialize;
 
 use crate::{
-    dom::{sel, text},
+    dom::{own_text, sel, text},
     url::same_host,
 };
 
@@ -53,11 +53,9 @@ pub fn extract(base: &str, url: &str, html: &str) -> Page {
         .find_map(|s| doc.select(&sel(s)).next())
         .unwrap_or_else(|| doc.root_element());
 
-    let lines: Vec<String> = root
-        .select(&sel("p, h1, h2, h3, h4, li, caption, td, dt, dd"))
-        .map(text)
-        .filter(|line| !line.is_empty())
-        .collect();
+    let blocks = sel("p, h1, h2, h3, h4, li, caption, td, dt, dd");
+    let lines: Vec<String> =
+        root.select(&blocks).map(|block| own_text(block, &blocks)).filter(|line| !line.is_empty()).collect();
     let body = lines.join("\n");
     let truncated = body.chars().count() > TEXT_CHARS;
     let body: String = body.chars().take(TEXT_CHARS).collect();
@@ -121,6 +119,14 @@ mod tests {
         assert!(page.text.contains("De syllabus beschrijft de examenstof."), "soft hyphen and spaces normalised");
         assert!(page.text.contains("Onderdeel A"));
         assert_eq!(page.headings, ["Syllabus"]);
+    }
+
+    #[test]
+    fn reads_nested_blocks_once() {
+        let html = "<body><table><tr><td><p>Een gele rand.</p><p>Een N.</p></td></tr></table>\
+            <ul><li>Informatieboeken <ul><li>Informatieboek nask</li></ul></li></ul></body>";
+        let page = extract(BASE, "https://www.examenblad.nl/x", html);
+        assert_eq!(page.text, "Een gele rand.\nEen N.\nInformatieboeken\nInformatieboek nask");
     }
 
     #[test]
