@@ -230,6 +230,16 @@ async fn rooster_builds_sector_url_and_filters_level() {
 }
 
 #[tokio::test]
+async fn rooster_asks_each_level_once() {
+    let fake = Fake::new(vec![("/2027/examenrooster", Ok(ROOSTER.into()))]);
+    let (client, _) = connect(&fake).await;
+    let args = json!({"year": 2027, "levels": ["vwo", "havo", "vwo"]});
+    let result = data(&call(&client, "rooster", args).await);
+    assert_eq!(result["levels"], json!(["vwo", "havo"]));
+    assert!(fake.seen()[0].ends_with("?sector%5B12%5D=12&sector%5B11%5D=11"), "{:?}", fake.seen());
+}
+
+#[tokio::test]
 async fn rooster_defaults_to_all_levels() {
     let fake = Fake::new(vec![("/2027/examenrooster", Ok(ROOSTER.into()))]);
     let (client, _) = connect(&fake).await;

@@ -403,9 +403,13 @@ impl<F: Fetch> ServerHandler for Server<F> {
 }
 
 fn levels_or_all(levels: Option<Vec<Level>>) -> Vec<Level> {
-    let mut levels = levels.filter(|l| !l.is_empty()).unwrap_or_else(|| Level::ALL.to_vec());
-    levels.dedup();
-    levels
+    let mut unique = Vec::new();
+    for level in levels.filter(|l| !l.is_empty()).unwrap_or_else(|| Level::ALL.to_vec()) {
+        if !unique.contains(&level) {
+            unique.push(level);
+        }
+    }
+    unique
 }
 
 fn all_failed<'a>(items: impl Iterator<Item = (&'a str, Option<&'a str>)>) -> String {
